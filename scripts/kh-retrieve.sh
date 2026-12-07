@@ -7,7 +7,7 @@ usage() {
   cat <<'USAGE'
 Usage: kh-retrieve.sh search --kb <kb-id> (--query <text> [options] | --body <file.json>)
 
-  --top-k N                     overrides the knowledge base's default
+  --top-k N                     1-100; overrides the knowledge base's default_top_k
   --mode semantic|lexical|hybrid
   --filters <json>              metadata filter object
   --body <file.json>            send a complete request body instead of the flags
@@ -40,7 +40,8 @@ check_id --kb "$kb"
 
 if [[ -z "$body" ]]; then
   [[ -n "$query" ]] || { echo "ERROR: --query is required (or use --body)" >&2; exit 1; }
-  [[ -z "$topk" ]] || is_pos_int "$topk" || { echo "ERROR: --top-k must be a positive integer (no leading zero)" >&2; exit 1; }
+  [[ -z "$topk" ]] || { is_pos_int "$topk" && (( ${#topk} <= 3 && topk <= 100 )); } \
+    || { echo "ERROR: --top-k must be an integer from 1 to 100 (no leading zero)" >&2; exit 1; }
   case "$mode" in ""|semantic|lexical|hybrid) ;;
     *) echo "ERROR: --mode must be semantic|lexical|hybrid" >&2; exit 1 ;; esac
   json="{\"query\":$(json_str "$query")"

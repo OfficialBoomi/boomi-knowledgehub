@@ -11,7 +11,9 @@ Usage: kh-knowledge-base.sh <subcommand> [args]
   get <kb-id>
   sources <kb-id> [paging]             sources bound to this KB, with schema_mapping_id
   create --body <file.json>
-  edit <kb-id> --body <file.json>      kb_schema is replaced wholesale; keep field ids
+  edit <kb-id> --body <file.json> [--dry-run]
+                                       kb_schema is replaced wholesale; keep field ids.
+                                       --dry-run returns the cascade without applying it
   status <kb-id> --status <value>      publishing is --status enabled
 
 [paging] = --all | --page N | --items N | --max-pages N.
@@ -42,9 +44,16 @@ case "$sub" in
     kh_api -X POST --data-binary @"$2" "$(mgmt_url knowledge-bases)"; emit_or_fail "create knowledge base" ;;
   edit)
     need_arg kb-id "${1:-}"; id="$1"; shift
-    [[ "${1:-}" == "--body" ]] || { echo "ERROR: need --body <file.json>" >&2; exit 1; }
-    require_body_file "$1" "${2:-}"
-    kh_api -X PUT --data-binary @"$2" "$(mgmt_url "knowledge-bases/$id")"; emit_or_fail "edit knowledge base $id" ;;
+    body="" dry=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --body)    require_body_file "$1" "${2:-}"; body="$2"; shift 2 ;;
+        --dry-run) dry="?dry_run=true"; shift ;;
+        *) echo "ERROR: unexpected argument '$1'" >&2; exit 1 ;;
+      esac
+    done
+    [[ -n "$body" ]] || { echo "ERROR: need --body <file.json>" >&2; exit 1; }
+    kh_api -X PUT --data-binary @"$body" "$(mgmt_url "knowledge-bases/$id")$dry"; emit_or_fail "edit knowledge base $id" ;;
   status)
     need_arg kb-id "${1:-}"; id="$1"; shift
     [[ "${1:-}" == "--status" ]] || { echo "ERROR: need --status <value>" >&2; exit 1; }

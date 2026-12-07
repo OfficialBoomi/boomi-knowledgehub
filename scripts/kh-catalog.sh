@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Knowledge Hub account catalogs and the services' served OpenAPI documents.
+# Knowledge Hub embedding-model catalog and the services' served OpenAPI documents.
 
 source "$(dirname "$0")/kh-common.sh"
 
@@ -7,16 +7,15 @@ usage() {
   cat <<'USAGE'
 Usage: kh-catalog.sh <subcommand> [args]
 
-  data-providers [paging]       source providers this account can use
-  embedding-models [paging]     embedding models this account can use
-  staging-providers [paging]    storage types an ingestion job may stage from
+  embedding-models [paging]     embedding models the platform lists
   openapi [--api mgmt|retrieve] the OpenAPI document the host serves (default mgmt)
 
 [paging] = --all | --page N | --items N | --max-pages N
 
-The first three are account-scoped and are the authority on valid ids. openapi
-returns the raw document; grep it for a schema or path name to read the current
-request shape and enums. Emits the raw API response on stdout.
+embedding-models lists the embedding_model ids create accepts; not every
+listed model ingests. Omit embedding_model unless the user asks for a specific
+model. openapi returns the raw document; grep it for a schema or path name to
+read the current request shape and enums. Emits the raw API response on stdout.
 USAGE
 }
 [[ -z "${1:-}" ]] && { usage; exit 0; }
@@ -25,13 +24,9 @@ sub="$1"; shift
 load_env; require_tools curl
 
 case "$sub" in
-  data-providers|embedding-models|staging-providers)
+  embedding-models)
     parse_list_flags "" -- "$@"
-    case "$sub" in
-      data-providers)    kh_paginate "$(mgmt_url data-providers)" ${LIST_Q[@]+"${LIST_Q[@]}"} ;;
-      embedding-models)  kh_paginate "$(mgmt_url embedding-models)" ${LIST_Q[@]+"${LIST_Q[@]}"} ;;
-      staging-providers) kh_paginate "$(mgmt_url supported-staging-providers)" ${LIST_Q[@]+"${LIST_Q[@]}"} ;;
-    esac ;;
+    kh_paginate "$(mgmt_url embedding-models)" ${LIST_Q[@]+"${LIST_Q[@]}"} ;;
   openapi)
     api=mgmt
     while [[ $# -gt 0 ]]; do

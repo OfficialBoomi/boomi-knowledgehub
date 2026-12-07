@@ -16,9 +16,9 @@ Measures whether a published knowledge base retrieves the right content for the 
 
 ## Facts that shape the method
 
-- Retrieval always returns `top_k` chunks, however poor the match. Measure abstention and relevance; never treat a returned chunk as a hit.
+- Semantic and hybrid retrieval return `top_k` chunks, however poor the match; lexical can return fewer. Measure abstention and relevance; never treat a returned chunk as a hit.
 - Scores are on different scales per mode. Compare ranks, not scores.
-- Chunks carry no usable platform identity. Identify a chunk by a hash of its content.
+- Identify a chunk by a hash of its content.
 - There is no endpoint that lists a knowledge base's chunks. The corpus is reachable only through search, so any sample is partial. Report the coverage you achieved, never completeness.
 
 ## The method
@@ -26,7 +26,7 @@ Measures whether a published knowledge base retrieves the right content for the 
 Work under `active-development/<kb-id>-eval/`.
 
 1. **Agree the use case** with the user: who asks, and what kinds of question.
-2. **Sample the corpus.** Run broad searches seeded from the use case and from terms in returned chunks, at a high `top_k`. Save each unique chunk (by content hash) to `chunks.jsonl`. Stop when new searches return few unseen chunks. Record how many searches you ran and how many unique chunks you found.
+2. **Sample the corpus.** Run broad searches seeded from the use case and from terms in returned chunks, at `top_k` 100, the maximum. Save each unique chunk (by content hash) to `chunks.jsonl`. Stop when new searches return few unseen chunks. Record how many searches you ran and how many unique chunks you found.
 3. **Write the question set** to `golden.json`: for each question, the content hash of the chunk that answers it. Paraphrase; never copy a passage's wording into its question. Include a few questions the corpus cannot answer.
 4. **Run every question** in each mode the user cares about, at a fixed `top_k`. Save raw responses to `results.jsonl`.
 5. **Score.** For each question and mode, record the rank of the expected chunk, or "missed". Then compute the metrics below.

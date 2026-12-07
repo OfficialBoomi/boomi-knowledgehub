@@ -94,21 +94,22 @@ require_body_file() {
 
 KH_USER_AGENT="boomi-companion/boomi-knowledgehub/$(cat "$(dirname "${BASH_SOURCE[0]}")/../VERSION" 2>/dev/null || echo unknown)"
 
+# args: <variable-name> <value>
 _strip_url() {
-  local v="$1"
+  local v="$2"
   case "$v" in
     [hH][tT][tT][pP][sS]://*) ;;
-    *) echo "ERROR: Knowledge Hub URLs must start with https:// (got '$v')." >&2; exit 1 ;;
+    *) echo "ERROR: $1 must start with https:// (got '$v')." >&2; exit 1 ;;
   esac
   while [[ "$v" == */ ]]; do v="${v%/}"; done
   printf '%s' "$v"
 }
 
-# Production hosts by default; KH_MGMT_URL / KH_RETRIEVE_URL / KH_AUTH_URL point at another environment.
 resolve_kh_urls() {
-  KH_MGMT_URL=$(_strip_url "${KH_MGMT_URL:-https://management-api.prod.kh.boomi.com}")
-  KH_RETRIEVE_URL=$(_strip_url "${KH_RETRIEVE_URL:-https://retrieve-api.prod.kh.boomi.com}")
-  KH_AUTH_URL=$(_strip_url "${KH_AUTH_URL:-https://platform.boomi.com}")
+  require_env KH_MGMT_URL KH_RETRIEVE_URL BOOMI_API_URL
+  KH_MGMT_URL=$(_strip_url KH_MGMT_URL "$KH_MGMT_URL")
+  KH_RETRIEVE_URL=$(_strip_url KH_RETRIEVE_URL "$KH_RETRIEVE_URL")
+  BOOMI_API_URL=$(_strip_url BOOMI_API_URL "$BOOMI_API_URL")
 }
 
 mgmt_url()     { echo "${KH_MGMT_URL}/api/v1/$1"; }
@@ -129,52 +130,43 @@ curl_cfg() {
   done
 }
 
-# Knowledge Hub JWT: minted from the Boomi platform token, short-lived, held in this shell only.
-_KH_JWT_MINTED_AT=0
-KH_JWT_REFRESH_S=240
-
-mint_kh_jwt() {
+# Sets BOOMI_JWT from the Boomi platform token. Exits on failure.
+mint_jwt() {
   require_env BOOMI_USERNAME BOOMI_ACCOUNT_ID BOOMI_API_TOKEN
   local tmp code rc host
   tmp=$(mktemp "$_KH_TMPDIR/jwt.XXXXXX")
   xtrace_off   # guards the platform-token basic auth and the minted JWT
   set +e
   code=$(curl_cfg user "BOOMI_TOKEN.${BOOMI_USERNAME}:${BOOMI_API_TOKEN}" \
-    | curl -s --max-time "${KH_TIMEOUT:-60}" -A "$KH_USER_AGENT" -K - \
-        -H "Content-Type: text/plain" -o "$tmp" -w "%{http_code}" \
-        "${KH_AUTH_URL}/auth/jwt/generate/${BOOMI_ACCOUNT_ID}")
+    | curl -s --max-time 60 -A "$KH_USER_AGENT" -K - \
+        -o "$tmp" -w "%{http_code}" \
+        "${BOOMI_API_URL}/auth/jwt/generate/${BOOMI_ACCOUNT_ID}")
   rc=$?
   set -e
-  KH_JWT=$(cat "$tmp")
+  BOOMI_JWT=$(cat "$tmp")
   rm -f "$tmp"
   if (( rc != 0 )) || [[ -z "$code" || "$code" == "000" ]]; then
-    KH_JWT=""
+    BOOMI_JWT=""
     xtrace_on
-    host="${KH_AUTH_URL#*://}"; host="${host%%/*}"
-    echo "ERROR: no HTTP response from ${host} while minting a Knowledge Hub token (curl exit ${rc}: $(_curl_reason "$rc")). Credentials were not checked." >&2
+    host="${BOOMI_API_URL#*://}"; host="${host%%/*}"
+    echo "ERROR: no HTTP response from ${host} while minting a JWT (curl exit ${rc}: $(_curl_reason "$rc")). Credentials were not checked." >&2
     exit 1
   fi
-  if [[ "$code" != 2* || "$(printf '%s' "$KH_JWT" | awk -F. '{print NF}')" != "3" ]]; then
-    KH_JWT=""
+  # Rejects a body that would break the curl config.
+  if [[ "$code" != 2* || -z "$BOOMI_JWT" || "$BOOMI_JWT" == *[[:space:]]* ]]; then
+    BOOMI_JWT=""
     xtrace_on
-    echo "ERROR: could not mint a Knowledge Hub token from ${KH_AUTH_URL} (HTTP ${code:-none})." >&2
-    echo "Check BOOMI_USERNAME, BOOMI_ACCOUNT_ID and BOOMI_API_TOKEN in .env, and that KH_AUTH_URL (if set) names the right environment." >&2
+    if [[ "$code" == 2* ]]; then
+      echo "ERROR: ${BOOMI_API_URL} answered HTTP ${code} without a JWT. Check BOOMI_API_URL, and any proxy or sign-in page in the path." >&2
+    elif [[ "$code" == "503" ]]; then
+      echo "ERROR: ${BOOMI_API_URL} answered HTTP 503 while minting a JWT: the server is busy or the Platform API rate limit was exceeded. Wait a few seconds and retry." >&2
+    else
+      echo "ERROR: could not mint a JWT from ${BOOMI_API_URL} (HTTP ${code})." >&2
+      echo "Check BOOMI_USERNAME, BOOMI_ACCOUNT_ID and BOOMI_API_TOKEN in .env, and that BOOMI_API_URL names the right environment." >&2
+    fi
     exit 1
   fi
   xtrace_on
-  _KH_JWT_MINTED_AT=$(date +%s)
-}
-
-# A KH_JWT set in .env is used as-is and never refreshed.
-ensure_kh_jwt() {
-  xtrace_off   # guards the KH_JWT presence test
-  local have=0
-  [[ -n "${KH_JWT:-}" ]] && have=1
-  xtrace_on
-  if (( have && _KH_JWT_MINTED_AT == 0 )); then return 0; fi
-  if (( !have || $(date +%s) - _KH_JWT_MINTED_AT >= KH_JWT_REFRESH_S )); then
-    mint_kh_jwt
-  fi
 }
 
 RESPONSE_BODY=""
@@ -185,8 +177,8 @@ _kh_curl() {
   tmp=$(mktemp "$_KH_TMPDIR/response.XXXXXX")
   xtrace_off   # guards the Bearer header built below
   set +e
-  RESPONSE_CODE=$(curl_cfg header "Authorization: Bearer ${KH_JWT}" \
-    | curl -s --max-time "${KH_TIMEOUT:-60}" -A "$KH_USER_AGENT" -K - \
+  RESPONSE_CODE=$( { [[ -z "${BOOMI_JWT:-}" ]] || curl_cfg header "Authorization: Bearer ${BOOMI_JWT}"; } \
+    | curl -s --max-time 60 -A "$KH_USER_AGENT" -K - \
         -H "Content-Type: application/json" \
         -o "$tmp" -w "%{http_code}" "$@")
   rc=$?
@@ -199,14 +191,29 @@ _kh_curl() {
 
 # Sets RESPONSE_CODE / RESPONSE_BODY. Returns 1 only when no HTTP response arrived.
 kh_api() {
-  ensure_kh_jwt
+  mint_jwt
+  _kh_send "$@"
+}
+
+# kh_api against the Data Integration API, authenticated with BDI_API_TOKEN.
+bdi_api() {
+  require_env BDI_API_TOKEN
+  local BOOMI_JWT
+  xtrace_off   # guards the BDI token copy
+  BOOMI_JWT="$BDI_API_TOKEN"
+  xtrace_on
+  _kh_send "$@"
+}
+
+# kh_api without a token, for endpoints that need none.
+kh_api_public() {
+  local BOOMI_JWT=""
+  _kh_send "$@"
+}
+
+_kh_send() {
   local rc=0
   _kh_curl "$@" || rc=$?
-  if (( rc == 0 )) && [[ "$RESPONSE_CODE" == "401" && "$_KH_JWT_MINTED_AT" != "0" ]]; then
-    mint_kh_jwt
-    rc=0
-    _kh_curl "$@" || rc=$?
-  fi
   if (( rc != 0 )) || [[ -z "$RESPONSE_CODE" || "$RESPONSE_CODE" == "000" ]]; then
     local url="${!#}" host
     host="${url#*://}"; host="${host%%/*}"
@@ -218,9 +225,9 @@ kh_api() {
 
 _curl_reason() {
   case "$1" in
-    6)  echo "the host name did not resolve; check KH_*_URL and DNS" ;;
+    6)  echo "the host name did not resolve; check the URL setting for that host, and DNS" ;;
     7)  echo "the connection was refused or the host is unreachable" ;;
-    28) echo "no answer within ${KH_TIMEOUT:-60}s" ;;
+    28) echo "no answer within 60s" ;;
     35) echo "the TLS handshake failed; a VPN or SSL-inspection client (Zscaler, Netskope) is usually in the path, or logged out" ;;
     60) echo "the server certificate was not trusted; usually SSL inspection re-signing traffic" ;;
     *)  echo "network error" ;;

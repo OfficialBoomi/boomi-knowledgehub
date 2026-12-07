@@ -20,16 +20,17 @@ The user needs these from their Boomi account administrator. The skill cannot gr
     BOOMI_USERNAME=<Boomi platform username>
     BOOMI_ACCOUNT_ID=<Boomi account id>
     BOOMI_API_TOKEN=<Settings → My User Settings → Platform API Tokens>
+    BOOMI_API_URL=<Boomi platform API host, typically https://api.boomi.com>
+    KH_MGMT_URL=<Knowledge Hub Management host, typically https://management-api.prod.kh.boomi.com>
+    KH_RETRIEVE_URL=<Knowledge Hub Retrieval host, typically https://retrieve-api.prod.kh.boomi.com>
     ```
 
-    These are the same keys boomi-integration uses; an existing workspace may already have them. The token is shown once at creation.
+    The `BOOMI_*` keys are the same ones boomi-integration uses; an existing workspace may already have them. All three hosts must belong to the same Boomi platform environment.
 
-    The scripts use the production Knowledge Hub hosts by default. To use another environment, set `KH_MGMT_URL`, `KH_RETRIEVE_URL` and `KH_AUTH_URL` together.
-
-2. **Validate.** Run `kh-env-check.sh`. It mints a token, probes both services, and makes one authenticated read.
+2. **Validate.** Run `kh-env-check.sh`. It probes both services, then mints a token and makes one authenticated read.
     - A missing-variable or "`.env` not found" error means the file isn't complete.
-    - A mint failure or `401` means the token, username or account id was rejected. Check the token paste first, then that the host keys (if set) name the environment the account belongs to.
-    - A `403` means the user authenticated but lacks Knowledge Hub access or role. An administrator grants it.
+    - A mint failure or `401` means the token, username or account id was rejected. Check the token paste first, then that the host keys name the environment the account belongs to.
+    - A `403` means the user authenticated but lacks the Knowledge Hub privilege the check names. An administrator grants it.
 
 3. **Loading content needs boomi-bdi too.** If the user will load a source system, set up boomi-bdi's keys and run its check (`knowledge_hub_target.md` § Before you start).
 

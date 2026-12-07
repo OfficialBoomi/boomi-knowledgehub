@@ -9,13 +9,13 @@ Usage: kh-source.sh <subcommand> [args]
 
   list [--name N] [--status S] [paging]  account-wide; no knowledge-base filter
   get <source-id>                        includes source_schema
-  create --body <file.json>              batch: the body's sources[] creates one or more
   edit <source-id> --body <file.json>    PUT; source_schema is ignored, omitted descriptive fields keep their values
   status <source-id> --status <value>
 
 [paging] = --all | --page N | --items N | --max-pages N.
 
-To list one knowledge base's sources, use kh-knowledge-base.sh sources <kb-id>.
+A BDI flow's activation creates sources. To list one knowledge base's sources,
+use kh-knowledge-base.sh sources <kb-id>.
 Body grammar and status values: references/kh_entities.md.
 Emits the raw API response on stdout.
 USAGE
@@ -32,10 +32,6 @@ case "$sub" in
   get)
     need_arg source-id "${1:-}"
     kh_api "$(mgmt_url "sources/$1")"; emit_or_fail "get source $1" ;;
-  create)
-    [[ "${1:-}" == "--body" ]] || { echo "ERROR: need --body <file.json>" >&2; exit 1; }
-    require_body_file "$1" "${2:-}"
-    kh_api -X POST --data-binary @"$2" "$(mgmt_url sources)"; emit_or_fail "create sources" ;;
   edit)
     need_arg source-id "${1:-}"; id="$1"; shift
     [[ "${1:-}" == "--body" ]] || { echo "ERROR: need --body <file.json>" >&2; exit 1; }
