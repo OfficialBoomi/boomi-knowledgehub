@@ -95,7 +95,7 @@ If no other run of the flow is in progress, the source connection has no column 
 The top-level error is the generic `[RVR-ACTIVATE-500]`. Read the activation result's validation checks; the first `failure` carries the cause in `details`.
 
 - `validate_target_connection`, "Failed to connect to Knowledge Hub: 403 …": the `knowledge_hub` connection's platform token was rejected. The user replaces it in the BDI console, or, once `kh-env-check.sh` passes, you bootstrap a new connection from the current `.env` and point the flow's target at it. This skill's own calls still succeed.
-- `validate_knowledge_base`, "Knowledge Base '<id>' not found": no knowledge base with that id exists in the Boomi account the connection's credentials are for. Either the target's `knowledge_base_id` is wrong, or the connection holds another account's credentials. The two read the same.
+- `validate_knowledge_base`, "Knowledge Base '<id>' not found": no knowledge base with that id exists in the Boomi account the connection's credentials are for. Either the target's `knowledge_base_id` is wrong, or the connection holds another account's credentials. The two read the same. To rule out the connection, check its `kh_account_id` with the user or bootstrap a new one, per `knowledge_hub_target.md` § Before you start.
 
 ## A flow run succeeded but the knowledge base is empty or wrong
 

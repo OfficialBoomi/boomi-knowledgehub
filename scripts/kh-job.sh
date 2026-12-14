@@ -14,6 +14,8 @@ Usage: kh-job.sh <subcommand> [args]
 [paging] = --all | --page N | --items N | --max-pages N.
 
 A Data Integration flow run creates the jobs.
+records_processed counts chunks, not records. On S3, unchanged files are
+received but not processed, so a success job can show percent_complete below 100.
 Emits the raw API response on stdout.
 USAGE
 }

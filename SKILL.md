@@ -29,7 +29,7 @@ In:
 - Ingestion jobs: inspect the jobs a flow run created, and cancel one.
 - Retrieval search with mode, Top-K and metadata-filter control.
 - Consumption usage by scope and date range.
-- The embedding-model catalog and each service's served OpenAPI document.
+- Each service's served OpenAPI document.
 - The end-to-end build of a source system into a searchable knowledge base, with boomi-bdi doing the flow work (`references/knowledge_hub_target.md`).
 - Judging retrieval quality against a question set (`references/retrieval_evaluation.md`).
 
@@ -81,11 +81,11 @@ The first time a workspace is used — `kh-env-check.sh` reports no `.env` or re
 
 Reads run freely. Every write below needs the user's explicit go-ahead first: show the specific change, say what undoing it would take, and act one change at a time rather than batching several behind one approval.
 
-One exception: the `create` of the asset the user just asked you to build. That call is the task. It does not extend to the writes around it (mappings, status changes, publishing).
+Two exceptions. The first is the `create` of the asset the user just asked you to build. That call is the task. It does not extend to the writes around it (mappings, status changes, publishing). The second is searches, below.
 
 - **Replaces, no history.** `kh-knowledge-base.sh edit` replaces `kb_schema` wholesale, and `kh-mapping.sh set` replaces the whole mapping. Read the current value first and show it beside the new one — that read is the only rollback these have. Before a `kb_schema` edit, preview it with `--dry-run` and show the user the cascade; the dry run applies nothing and needs no approval.
 - **Reversible, but production-affecting.** Every `status` change. Disabling a knowledge base stops retrieval for every agent that uses it.
-- **Executes and bills.** `kh-retrieve.sh search` (embeds the query).
+- **Executes and bills.** `kh-retrieve.sh search` (embeds the query). Searches are the second exception, to one change per approval: tell the user how many you plan to run, and one approval covers that many; ask again before exceeding it.
 - **Stops work in progress.** `kh-job.sh cancel` stops a running ingestion. Show the job first.
 
 After an approved write, read the state back and report what you observed, not the HTTP status. Never let an expected rejection stand in for asking.
@@ -109,27 +109,29 @@ All scripts support `--help`, and running one with no arguments prints its usage
 List subcommands take `--all | --page N | --items N | --max-pages N`. The default is the first 50, with a stderr NOTE when more exist. Never conclude something is absent from a first-page miss.
 
 - `scripts/kh-env-check.sh` — check the host keys in `.env`, probe both services, then check the credential keys, mint a token, and make one authenticated read. Never prints a token. Use when: starting work, or when anything fails in a way that might be credentials.
-- `scripts/kh-connection.sh` — `bootstrap <name>`. Creates the BDI `knowledge_hub` connection in the `BDI_*` environment from this workspace's `BOOMI_*` keys and prints its id. It never prints the response body; on failure it prints only the error message fields. Use when: a flow needs a `knowledge_hub` connection and none exists for this account.
+- `scripts/kh-connection.sh` — `bootstrap <name>`. Creates the BDI `knowledge_hub` connection in the `BDI_*` environment from this workspace's `BOOMI_*` keys and prints its id. It never prints the response body; on failure it prints only the error message fields. Use when: a flow needs a `knowledge_hub` connection and none exists for this account, or an existing one's account can't be confirmed.
 - `scripts/kh-repository.sh` — `list | get | create | edit`. Use when: working with repositories, the container a knowledge base lives in.
 - `scripts/kh-knowledge-base.sh` — `list | get | sources | create | edit | status`. Use when: anything about a knowledge base itself.
+    - Each `list` entry carries the full `kb_schema`, so a `"name"` grep also matches its fields. To count or find knowledge bases, filter with `--status`, `--repository-id` or `--name`.
     - `sources <kb-id>` lists the sources bound to one knowledge base, with their `schema_mapping_id`. `kh-source.sh list` has no knowledge-base filter, so correlating a source to a knowledge base goes through here.
 - `scripts/kh-source.sh` — `list | get | edit | status`. Use when: working with the sources bound to a knowledge base.
 - `scripts/kh-mapping.sh` — `get | set | status`, each taking `--source S --kb K`. Use when: deciding which source fields become embedded text, filterable metadata, or the match key.
 - `scripts/kh-job.sh` — `list | get | cancel`. Use when: checking what a flow run ingested, or stopping an ingestion.
 - `scripts/kh-retrieve.sh` — `search`. Use when: querying a knowledge base, or proving a build worked.
 - `scripts/kh-usage.sh` — `get`. Use when: the user asks how much has been ingested, stored or searched. Read-only.
-- `scripts/kh-catalog.sh` — `embedding-models | openapi`. Use when: the user asks which embedding models exist, or you need the current request shape and enum values for an endpoint. `openapi --api mgmt|retrieve` returns the document the host serves; grep it for the schema name you need.
+- `scripts/kh-catalog.sh` — `openapi`. Use when: you need the current request shape and enum values for an endpoint. `openapi --api mgmt|retrieve` returns the document the host serves; grep it for the schema name you need.
 
 ## Platform behavior
 
 - **The account is carried in the token**, not the URL. No path has an account segment.
 - **Create responses return ids, not objects.** Read the created entity back with `get`.
-- **`--name` on a list matches part of a name** and can return several entries. Act on the id of the exact match.
+- **`--name` on a list matches part of a name, case-sensitively,** and can return several entries. Act on the id of the exact match.
 - **Names are not unique.** Creating a repository or knowledge base with a name already in use succeeds and makes a second one, so a retried create leaves a duplicate. Before a create, `list --name` (for a knowledge base, add `--repository-id`) and check for an exact match. If one exists, show it to the user and ask whether to use it or create another.
 - **A source's schema is fixed at creation.** An edit that changes `source_schema` returns `ok` and changes nothing. The fields come from the source connection's table metadata when the BDI flow is activated; to replace a source with the wrong fields, copy the flow and activate the copy.
-- **A knowledge base's embedding model is set at creation.** `edit` ignores a new `embedding_model` without an error. A different model means a new knowledge base.
+- **Knowledge Hub uses one Boomi-managed embedding model, Cohere Embed v4.** Omit `embedding_model` on create; there is no model choice, and `edit` ignores it.
 - **Retrieval mode and Top-K are settings, not data.** Changing them takes effect without re-ingestion. A request can override both.
-- **Configuration changes do not update existing chunks.** Re-ingestion is manual.
+- **Configuration changes do not update existing chunks.** Re-ingestion is manual, and on S3 a run re-processes only files whose text has changed (`references/knowledge_hub_target.md` § Source-specific behavior).
+- **Refreshing a knowledge base means running the flow that feeds it.** Run it with boomi-bdi. That flow's target carries the knowledge base's id as `knowledge_base_id`.
 
 ## Building a knowledge base from a source system
 

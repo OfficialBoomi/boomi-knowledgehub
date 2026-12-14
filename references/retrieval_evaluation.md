@@ -16,7 +16,7 @@ Measures whether a published knowledge base retrieves the right content for the 
 
 ## Facts that shape the method
 
-- Semantic and hybrid retrieval return `top_k` chunks, however poor the match; lexical can return fewer. Measure abstention and relevance; never treat a returned chunk as a hit.
+- Semantic and hybrid retrieval return chunks however poor the match; lexical returns only chunks that contain query terms. Measure abstention and relevance; never treat a returned chunk as a hit.
 - Scores are on different scales per mode. Compare ranks, not scores.
 - Identify a chunk by a hash of its content.
 - There is no endpoint that lists a knowledge base's chunks. The corpus is reachable only through search, so any sample is partial. Report the coverage you achieved, never completeness.

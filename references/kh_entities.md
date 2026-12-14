@@ -72,7 +72,7 @@ All three fields are required. Response: `{"repository_id": "…"}`. A new repos
 
 Knowledge base field types are `string`, `integer`, `float`, `boolean` and `datetime`. A source field may also be `array` or `object`; those have no same-typed knowledge base field.
 
-`retrieval_mode` is `semantic`, `lexical` or `hybrid`. Omit `embedding_model` unless the user asks for a specific model. `create` accepts every id in `kh-catalog.sh embedding-models`, but ingestion fails for `amazon.titan-embed-text-v2` and `openai.text-embedding-3-large`, and the model cannot be changed afterward: `edit` ignores it.
+`retrieval_mode` is `semantic`, `lexical` or `hybrid`. Omit `embedding_model`; Knowledge Hub uses one Boomi-managed model.
 
 ### Editing `kb_schema`
 

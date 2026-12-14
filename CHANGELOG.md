@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.1.34
+
+- One approval covers a stated number of searches
+
+
+## 0.1.33
+
+- Confirm an existing `knowledge_hub` connection's account by its `kh_account_id`; bootstrap when it can't be confirmed
+
+
+## 0.1.32
+
+- Steer knowledge base counts and lookups to the `list` filters
+- State that the `--name` list filter is case-sensitive
+
+
+## 0.1.31
+
+- Knowledge Hub uses one embedding model; drop the embedding-model catalog
+
+
+## 0.1.30
+
+- Drop the claim that semantic and hybrid always return `top_k` chunks
+
+
+## 0.1.29
+
+- S3 re-processes only files whose text changed
+- Document knowledge base refresh and job counts
+
+
 ## 0.1.28
 
 - Map one source field twice to get it in `content` and as metadata

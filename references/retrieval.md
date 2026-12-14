@@ -45,7 +45,7 @@ Relevance scores are on different scales per mode and per fusion algorithm, and 
 
 Each returned chunk carries its text, a relevance score, and the metadata fields the mapping stored. The response also reports the settings the knowledge base applied; read them rather than assuming your flags took effect.
 
-Semantic and hybrid retrieval return `top_k` chunks however poor the match, so an unrelated query still returns a full set. Lexical returns only chunks that contain query terms, and can return fewer. A result is not evidence of relevance; read the content.
+Semantic and hybrid retrieval return chunks however poor the match, so an unrelated query still returns results. Lexical returns only chunks that contain query terms. A result is not evidence of relevance; read the content.
 
 Provenance comes from a field the mapping stored as metadata, or from `source` on a file source.
 
